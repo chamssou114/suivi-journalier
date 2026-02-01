@@ -1,0 +1,236 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Suivi Journalier - Recettes & Dépenses</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial; margin: 18px; color:#111; }
+    h1 { margin-bottom: 6px; }
+    .container { max-width: 900px; margin: 0 auto; }
+    form, .controls { background:#fafafa; padding:12px; border:1px solid #e0e0e0; border-radius:6px; margin-bottom:12px; }
+    label { display:block; margin-top:8px; font-size:0.95rem; }
+    input[type="number"], input[type="text"], select, input[type="date"] { width:100%; padding:8px; margin-top:4px; box-sizing:border-box; }
+    .row { display:flex; gap:8px; }
+    .col { flex:1; }
+    .btn { padding:6px 10px; border-radius:6px; border:1px solid #888; background:white; cursor:pointer; margin-right:6px; }
+    .btn.primary { background:#0b79d0; color:white; border-color:#0b79d0; }
+    /* Style pour le bouton supprimer afin qu'il soit distinct */
+    .btn.delete { color: #d32f2f; border-color: #d32f2f; font-size: 0.8rem; }
+    .btn.delete:hover { background: #fdeaea; }
+    
+    table { width:100%; border-collapse:collapse; margin-top:12px; }
+    th, td { border:1px solid #ddd; padding:8px; text-align:left; font-size:0.95rem; }
+    th { background:#f4f4f4; }
+    tfoot td { font-weight:700; background:#f8f8f8; }
+    .small { font-size:0.85rem; color:#555; }
+    .details { font-size:0.9rem; color:#333; margin-top:4px; background: #fffde7; padding: 5px; border-radius: 4px; }
+    .show-details { cursor:pointer; color:#0b79d0; text-decoration:underline; font-size:0.85rem; border:none; background:none; padding:0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Suivi Journalier — Recettes & Dépenses</h1>
+    <p class="small">Enregistrez vos recettes et dépenses quotidiennes.</p>
+
+    <form id="entry-form">
+      <div class="row">
+        <div class="col">
+          <label for="date">Date</label>
+          <input type="date" id="date" required>
+        </div>
+        <div class="col">
+          <label for="type">Type</label>
+          <select id="type" required>
+            <option value="depense">Dépense</option>
+            <option value="recu">Reçu</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="categorie">Catégorie</label>
+      <select id="categorie" required>
+        <option value="alimentation">Alimentation</option>
+        <option value="petit_dejeuner">Petit déjeuner</option>
+        <option value="manger">Manger</option>
+        <option value="loyer">Loyer / Logement</option>
+        <option value="eau_electricite">Eau & Électricité</option>
+        <option value="internet_telephone">Internet & Téléphone</option>
+        <option value="transport">Transport</option>
+        <option value="essence">Essence</option>
+        <option value="assurance">Assurance</option>
+        <option value="sante">Santé</option>
+        <option value="medicaments">Médicaments</option>
+        <option value="education">Éducation</option>
+        <option value="divertissement">Divertissement</option>
+        <option value="habillement">Habillement</option>
+        <option value="entretien_maison">Entretien / Maison</option>
+        <option value="impots_taxes">Impôts / Taxes</option>
+        <option value="pret_remboursement">Prêt / Remboursement</option>
+        <option value="epargne">Épargne</option>
+        <option value="donne">Donne</option>
+        <option value="chap_chap">Chap‑chap</option>
+        <option value="moto">Moto</option>
+        <option value="bonnus">Bonnus</option>
+        <option value="se_preter">Se prêter</option>
+        <option value="frais_bancaires">Frais bancaires</option>
+        <option value="reparations">Réparations</option>
+        <option value="abonnements">Abonnements</option>
+        <option value="fournitures">Fournitures</option>
+        <option value="autres">Autres</option>
+      </select>
+
+      <div class="row">
+        <div class="col">
+          <label for="montant">Montant (CFA)</label>
+          <input type="number" id="montant" min="0" step="1" required>
+        </div>
+        <div class="col">
+          <label for="note">Note (optionnel)</label>
+          <input type="text" id="note" placeholder="Ex: taxi, café, remboursement...">
+        </div>
+      </div>
+
+      <div style="margin-top:10px;">
+        <button type="submit" class="btn primary">Ajouter</button>
+        <button type="button" id="clear-all" class="btn">Tout effacer</button>
+      </div>
+    </form>
+
+    <h2>Transactions</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Type</th>
+          <th>Catégorie</th>
+          <th>Montant (CFA)</th>
+          <th>Détails</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="transactions-body"></tbody>
+      <tfoot>
+        <tr>
+          <td colspan="3">Solde Net</td>
+          <td id="totals-cell">0 CFA</td>
+          <td colspan="2"></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <script>
+    (function() {
+      const STORAGE_KEY = 'suivi_journalier_v1';
+      const categoryLabels = {
+        'alimentation':'Alimentation','petit_dejeuner':'Petit déjeuner','manger':'Manger','loyer':'Loyer / Logement',
+        'eau_electricite':'Eau & Électricité','internet_telephone':'Internet & Téléphone','transport':'Transport',
+        'essence':'Essence','assurance':'Assurance','sante':'Santé','medicaments':'Médicaments','education':'Éducation',
+        'divertissement':'Divertissement','habillement':'Habillement','entretien_maison':'Entretien / Maison',
+        'impots_taxes':'Impôts / Taxes','pret_remboursement':'Prêt / Remboursement','epargne':"Épargne",'donne':'Donne',
+        'chap_chap':'Chap‑chap','moto':'Moto','bonnus':'Bonnus','se_preter':'Se prêter','frais_bancaires':'Frais bancaires',
+        'reparations':'Réparations','abonnements':'Abonnements','fournitures':'Fournitures','autres':'Autres'
+      };
+
+      const form = document.getElementById('entry-form');
+      const dateInput = document.getElementById('date');
+      const typeInput = document.getElementById('type');
+      const categorieInput = document.getElementById('categorie');
+      const montantInput = document.getElementById('montant');
+      const noteInput = document.getElementById('note');
+      const transactionsBody = document.getElementById('transactions-body');
+      const totalsCell = document.getElementById('totals-cell');
+
+      dateInput.value = new Date().toISOString().slice(0, 10);
+
+      function formatCFA(n) {
+        return Number(n).toLocaleString('fr-FR') + ' CFA';
+      }
+
+      function save(data) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      }
+
+      function load() {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      }
+
+      function render() {
+        const txns = load();
+        transactionsBody.innerHTML = '';
+        let totalNet = 0;
+
+        txns.forEach(t => {
+          const amt = Number(t.amount) || 0;
+          totalNet += t.type === 'recu' ? amt : -amt;
+
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${t.date}</td>
+            <td>${t.type === 'recu' ? 'Reçu' : 'Dépense'}</td>
+            <td>${categoryLabels[t.category] || t.category}</td>
+            <td>${formatCFA(amt)}</td>
+            <td>
+              <button class="show-details">Détails</button>
+              <div class="details" style="display:none;">${t.note || 'Pas de note'}</div>
+            </td>
+            <td><button class="btn delete" data-id="${t.id}">Supprimer</button></td>
+          `;
+          transactionsBody.appendChild(tr);
+        });
+
+        totalsCell.textContent = formatCFA(Math.abs(totalNet)) + (totalNet < 0 ? ' (déficit)' : ' (positif)');
+
+        // Toggle détails
+        document.querySelectorAll('.show-details').forEach(btn => {
+          btn.onclick = function() {
+            const det = this.nextElementSibling;
+            det.style.display = det.style.display === 'none' ? 'block' : 'none';
+          };
+        });
+
+        // Supprimer avec CONFIRMATION
+        document.querySelectorAll('.delete').forEach(btn => {
+          btn.onclick = function() {
+            const id = this.getAttribute('data-id');
+            if (confirm("Voulez-vous vraiment supprimer cette transaction ?")) {
+              const filtered = load().filter(tx => tx.id !== id);
+              save(filtered);
+              render();
+            }
+          };
+        });
+      }
+
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const txns = load();
+        const newTx = {
+          id: 'tx_' + Date.now(),
+          date: dateInput.value,
+          type: typeInput.value,
+          category: categorieInput.value,
+          amount: Number(montantInput.value),
+          note: noteInput.value.trim()
+        };
+        txns.unshift(newTx);
+        save(txns);
+        montantInput.value = '';
+        noteInput.value = '';
+        render();
+      };
+
+      document.getElementById('clear-all').onclick = () => {
+        if(confirm("Attention ! Voulez-vous TOUT supprimer ?")) {
+          save([]);
+          render();
+        }
+      };
+
+      render();
+    })();
+  </script>
+</body>
+</html>
+
