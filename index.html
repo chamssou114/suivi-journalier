@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <title>Suivi Chamssou</title>
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <style>
     body { font-family: system-ui, sans-serif; margin: 15px; color:#111; background-color: #f4f7f6; }
     .header-banner { background: #0b79d0; color: white; padding: 12px; border-radius: 10px; margin-bottom: 15px; text-align: center; }
@@ -22,23 +23,16 @@
     table { width:100%; border-collapse:collapse; background: white; border-radius: 10px; overflow: hidden; font-size: 0.85rem; }
     td { padding:12px 10px; border-top: 1px solid #eee; }
     .btn-del { color: #ff5252; border: none; background: none; font-weight: bold; padding: 5px 10px; }
-
-    @media print {
-      .no-print, form, .btn-del, .btn-toggle, label { display: none !important; }
-      #history-section { display: block !important; }
-      body { background: white; margin: 0; }
-      .header-banner { background: #0b79d0 !important; -webkit-print-color-adjust: exact; }
-    }
   </style>
 </head>
 <body>
-  <div class="container">
+  <div class="container" id="app-content">
     <div class="header-banner">
       <h1>SUIVI JOURNALIER</h1>
       <span class="user-name">CHAMSSOU HAROUNA MOUNKAILA</span>
     </div>
 
-    <form id="entry-form">
+    <form id="entry-form" class="no-pdf">
       <div class="row">
         <div class="col"><label>Date</label><input type="date" id="date" required></div>
         <div class="col">
@@ -81,14 +75,14 @@
       <button type="submit" class="btn btn-add">ENREGISTRER</button>
     </form>
 
-    <div class="card no-print">
+    <div class="card no-pdf">
       <label>Période du bilan</label>
       <div class="row">
         <div class="col"><input type="date" id="filter-start"></div>
         <div class="col"><input type="date" id="filter-end"></div>
       </div>
       <button id="btn-show-data" class="btn btn-toggle">VOIR LES TRANSACTIONS</button>
-      <button id="btn-print-action" class="btn btn-print">GÉNÉRER PDF</button>
+      <button id="btn-print-action" class="btn btn-print">TÉLÉCHARGER PDF</button>
     </div>
 
     <div id="history-section" style="display: none;">
@@ -96,7 +90,9 @@
         <small>SOLDE DE LA PÉRIODE</small>
         <span id="solde-val" style="font-size: 1.4rem; font-weight: 800; display: block;">0 CFA</span>
       </div>
-      <table><tbody id="list-body"></tbody></table>
+      <table id="table-to-print">
+        <tbody id="list-body"></tbody>
+      </table>
     </div>
   </div>
 
@@ -136,7 +132,7 @@
             <td style="color:${isPlus ? 'green':'red'}; font-weight:bold; text-align:right;">
               ${isPlus ? '+':'-'}${Number(item.montant).toLocaleString()}
             </td>
-            <td class="no-print"><button class="btn-del" onclick="delItem(${i})">✕</button></td>
+            <td class="no-pdf"><button class="btn-del" onclick="delItem(${i})">✕</button></td>
           `;
           listBody.appendChild(tr);
         });
@@ -165,10 +161,23 @@
         render();
       };
 
+      // NOUVELLE FONCTION PDF AMÉLIORÉE
       document.getElementById('btn-print-action').onclick = () => {
         historySection.style.display = 'block';
         render();
-        setTimeout(() => { window.print(); }, 500);
+        
+        const element = document.getElementById('app-content');
+        const options = {
+          margin: 10,
+          filename: 'Bilan_Chamssou_' + new Date().toLocaleDateString() + '.pdf',
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, ignoreElements: (el) => el.classList.contains('no-pdf') },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+
+        html2pdf().set(options).from(element).save().then(() => {
+          alert("Le PDF a été généré avec succès !");
+        });
       };
 
       document.getElementById('filter-start').onchange = render;
