@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Suivi Chamssou</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 15px; color:#111; background-color: #f4f7f6; }
+    .header-banner { background: #0b79d0; color: white; padding: 12px; border-radius: 10px; margin-bottom: 15px; text-align: center; }
+    h1 { margin: 0; font-size: 1.1rem; text-transform: uppercase; }
+    .user-name { font-weight: bold; font-size: 0.9rem; color: #ffd700; display: block; margin-top: 4px; }
+    .container { max-width: 500px; margin: 0 auto; }
+    form, .card { background: white; padding: 15px; border-radius: 10px; margin-bottom: 15px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+    label { display:block; margin-top:10px; font-size:0.8rem; font-weight: bold; color: #555; }
+    input, select { width:100%; padding:12px; margin-top:5px; box-sizing:border-box; border: 1px solid #ddd; border-radius: 8px; font-size: 1rem; }
+    .row { display:flex; gap:10px; } .col { flex:1; }
+    .btn { padding:14px; border-radius:8px; border:none; cursor:pointer; font-weight: bold; width: 100%; margin-top: 10px; transition: 0.2s; }
+    .btn-add { background:#2e7d32; color:white; }
+    .btn-print { background:#ff9800; color:white; }
+    .btn-toggle { background:#0b79d0; color:white; }
+    .solde-card { background: #fff; padding: 15px; border-radius: 10px; text-align: center; border-left: 5px solid #ffd700; margin-bottom: 10px; }
+    table { width:100%; border-collapse:collapse; background: white; border-radius: 10px; overflow: hidden; font-size: 0.85rem; }
+    td { padding:12px 10px; border-top: 1px solid #eee; }
+    .btn-del { color: #ff5252; border: none; background: none; font-weight: bold; padding: 5px 10px; cursor: pointer; }
+
+    /* STYLE IMPRESSION */
+    @media print {
+      .no-print, form, .btn-del, .btn-toggle, label { display: none !important; }
+      #history-section { display: block !important; }
+      body { background: white; margin: 0; padding: 0; }
+      .container { max-width: 100%; width: 100%; }
+      .header-banner { background: #0b79d0 !important; -webkit-print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header-banner">
+      <h1>SUIVI JOURNALIER</h1>
+      <span class="user-name">CHAMSSOU HAROUNA MOUNKAILA</span>
+    </div>
+
+    <form id="entry-form">
+      <div class="row">
+        <div class="col">
+          <label>Date</label>
+          <input type="date" id="date" required>
+        </div>
+        <div class="col">
+          <label>Opération</label>
+          <select id="type">
+            <option value="depense">Dépense (-)</option>
+            <option value="recu">Reçu (+)</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Catégorie</label>
+      <select id="categorie">
+        <option value="Salaire">💰 Salaire</option>
+        <option value="Alimentation">🍲 Alimentation</option>
+        <option value="Transport">🚖 Transport</option>
+        <option value="Loyer">🏠 Loyer / Charges</option>
+        <option value="Sante">💊 Santé</option>
+        <option value="Chap-chap">⚡ Chap-chap</option>
+        <option value="Autres">❓ Autres</option>
+      </select>
+
+      <div class="row">
+        <div class="col">
+          <label>Montant (CFA)</label>
+          <input type="number" id="montant" required>
+        </div>
+        <div class="col">
+          <label>Note / Détail</label>
+          <input type="text" id="note" placeholder="Ex: Achat riz...">
+        </div>
+      </div>
+      <button type="submit" class="btn btn-add">ENREGISTRER</button>
+    </form>
+
+    <div class="card no-print">
+      <label>Filtrer par période (pour PDF)</label>
+      <div class="row">
+        <div class="col"><input type="date" id="filter-start"></div>
+        <div class="col"><input type="date" id="filter-end"></div>
+      </div>
+      <button id="btn-show-data" class="btn btn-toggle">VOIR LES TRANSACTIONS</button>
+      <button id="btn-print-action" class="btn btn-print">GÉNÉRER PDF / IMPRIMER</button>
+    </div>
+
+    <div id="history-section" style="display: none;">
+      <div class="solde-card">
+        <small style="color:#777; font-weight: bold;">SOLDE DE LA PÉRIODE</small>
+        <span id="solde-val" style="font-size: 1.4rem; font-weight: 800; display: block;">0 CFA</span>
+      </div>
+      <table>
+        <tbody id="list-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      const DB = 'chamssou_final_v1';
+      const form = document.getElementById('entry-form');
+      const listBody = document.getElementById('list-body');
+      const soldeVal = document.getElementById('solde-val');
+      const historySection = document.getElementById('history-section');
+
+      document.getElementById('date').value = new Date().toISOString().slice(0, 10);
+
+      function load() { return JSON.parse(localStorage.getItem(DB) || '[]'); }
+      function save(d) { localStorage.setItem(DB, JSON.stringify(d)); }
+
+      function render() {
+        const items = load();
+        const start = document.getElementById('filter-start').value;
+        const end = document.getElementById('filter-end').value;
+        listBody.innerHTML = '';
+        let total = 0;
+
+        items.forEach((item, i) => {
+          if (start && item.date < start) return;
+          if (end && item.date > end) return;
+
+          const amt = Number(item.montant);
+          const isPlus = item.type === 'recu';
+          total += isPlus ? amt : -amt;
+
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>
+              <strong>${item.categorie}</strong><br>
+              <small style="color:#888">${item.date} ${item.note ? '• '+item.note : ''}</small>
+            </td>
+            <td style="color:${isPlus ? '#2e7d32':'#d32f2f'}; font-weight:bold; text-align:right;">
+              ${isPlus ? '+':'-'}${amt.toLocaleString()}
+            </td>
+            <td class="no-print" style="text-align:right;">
+              <button class="btn-del" onclick="delItem(${i})">✕</button>
+            </td>
+          `;
+          listBody.appendChild(tr);
+        });
+
+        soldeVal.textContent = total.toLocaleString() + " CFA";
+        soldeVal.style.color = total >= 0 ? "#2e7d32" : "#d32f2f";
+      }
+
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const d = load();
+        d.unshift({
+          date: document.getElementById('date').value,
+          type: document.getElementById('type').value,
+          categorie: document.getElementById('categorie').value,
+          montant: document.getElementById('montant').value,
+          note: document.getElementById('note').value
+        });
+        save(d); form.reset();
+        document.getElementById('date').value = new Date().toISOString().slice(0, 10);
+        render();
+      };
+
+      window.delItem = (i) => {
+        if(confirm("Supprimer cette ligne ?")) {
+          const d = load(); d.splice(i, 1); save(d); render();
+        }
+      };
+
+      document.getElementById('btn-show-data').onclick = () => {
+        const isHidden = historySection.style.display === 'none';
+        historySection.style.display = isHidden ? 'block' : 'none';
+        document.getElementById('btn-show-data').textContent = isHidden ? 'MASQUER LES DONNÉES' : 'VOIR LES TRANSACTIONS';
+        render();
+      };
+
+      // Action d'impression corrigée
+      document.getElementById('btn-print-action').onclick = () => {
+        historySection.style.display = 'block';
+        render();
+        setTimeout(() => { window.print(); }, 500);
+      };
+
+      document.getElementById('filter-start').onchange = render;
+      document.getElementById('filter-end').onchange = render;
+
+      render();
+    })();
+  </script>
+</body>
+</html>
