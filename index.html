@@ -23,66 +23,39 @@
     table { width:100%; border-collapse:collapse; background: white; border-radius: 10px; overflow: hidden; font-size: 0.85rem; }
     td { padding:12px 10px; border-top: 1px solid #eee; }
     .btn-del { color: #ff5252; border: none; background: none; font-weight: bold; padding: 5px 10px; }
+    .no-pdf { display: none !important; }
   </style>
 </head>
 <body>
-  <div class="container" id="app-content">
+  <div class="container">
     <div class="header-banner">
       <h1>SUIVI JOURNALIER</h1>
       <span class="user-name">CHAMSSOU HAROUNA MOUNKAILA</span>
     </div>
 
-    <form id="entry-form" class="no-pdf">
-      <div class="row">
-        <div class="col"><label>Date</label><input type="date" id="date" required></div>
-        <div class="col">
-          <label>Type</label>
-          <select id="type">
-            <option value="depense">Dépense (-)</option>
-            <option value="recu">Reçu (+)</option>
-          </select>
+    <div id="main-ui">
+      <form id="entry-form">
+        <div class="row">
+          <div class="col"><label>Date</label><input type="date" id="date" required></div>
+          <div class="col"><label>Type</label><select id="type"><option value="depense">Dépense (-)</option><option value="recu">Reçu (+)</option></select></div>
         </div>
-      </div>
+        <label>Catégorie</label>
+        <select id="categorie">
+          <optgroup label="REVENUS (+)"><option value="Salaire">💰 Salaire / Revenu</option><option value="Cadeau">🎁 Cadeau / Gain</option><option value="Vente">📈 Vente / Commerce</option></optgroup>
+          <optgroup label="CHARGES FIXES (-)"><option value="Loyer">🏠 Loyer / Factures</option><option value="Sante">💊 Santé / Pharmacie</option></optgroup>
+          <optgroup label="VIE QUOTIDIENNE (-)"><option value="Alimentation">🍲 Alimentation / Resto</option><option value="Transport">🚖 Transport / Moto</option><option value="Credit">📱 Crédit / Internet</option></optgroup>
+          <optgroup label="AUTRES (-)"><option value="Famille">👨‍👩‍👦 Famille / Aide</option><option value="Don">🤲 Aumône / Don</option><option value="Chap-chap">⚡ Chap-chap / Snack</option><option value="Autres">❓ Autres / Imprévus</option></optgroup>
+        </select>
+        <div class="row"><div class="col"><label>Montant (CFA)</label><input type="number" id="montant" required></div><div class="col"><label>Note / Détail</label><input type="text" id="note"></div></div>
+        <button type="submit" class="btn btn-add">ENREGISTRER</button>
+      </form>
 
-      <label>Catégorie</label>
-      <select id="categorie">
-        <optgroup label="REVENUS (+)">
-          <option value="Salaire">💰 Salaire / Revenu</option>
-          <option value="Cadeau">🎁 Cadeau / Gain</option>
-          <option value="Vente">📈 Vente / Commerce</option>
-        </optgroup>
-        <optgroup label="CHARGES FIXES (-)">
-          <option value="Loyer">🏠 Loyer / Factures</option>
-          <option value="Sante">💊 Santé / Pharmacie</option>
-        </optgroup>
-        <optgroup label="VIE QUOTIDIENNE (-)">
-          <option value="Alimentation">🍲 Alimentation / Resto</option>
-          <option value="Transport">🚖 Transport / Moto</option>
-          <option value="Credit">📱 Crédit / Internet</option>
-        </optgroup>
-        <optgroup label="AUTRES (-)">
-          <option value="Famille">👨‍👩‍👦 Famille / Aide</option>
-          <option value="Don">🤲 Aumône / Don</option>
-          <option value="Chap-chap">⚡ Chap-chap / Snack</option>
-          <option value="Autres">❓ Autres / Imprévus</option>
-        </optgroup>
-      </select>
-
-      <div class="row">
-        <div class="col"><label>Montant (CFA)</label><input type="number" id="montant" required></div>
-        <div class="col"><label>Note / Détail</label><input type="text" id="note" placeholder="Précisez ici..."></div>
+      <div class="card">
+        <label>Période du bilan</label>
+        <div class="row"><div class="col"><input type="date" id="filter-start"></div><div class="col"><input type="date" id="filter-end"></div></div>
+        <button id="btn-show-data" class="btn btn-toggle">VOIR LES TRANSACTIONS</button>
+        <button id="btn-print-action" class="btn btn-print">TÉLÉCHARGER PDF</button>
       </div>
-      <button type="submit" class="btn btn-add">ENREGISTRER</button>
-    </form>
-
-    <div class="card no-pdf">
-      <label>Période du bilan</label>
-      <div class="row">
-        <div class="col"><input type="date" id="filter-start"></div>
-        <div class="col"><input type="date" id="filter-end"></div>
-      </div>
-      <button id="btn-show-data" class="btn btn-toggle">VOIR LES TRANSACTIONS</button>
-      <button id="btn-print-action" class="btn btn-print">TÉLÉCHARGER PDF</button>
     </div>
 
     <div id="history-section" style="display: none;">
@@ -90,9 +63,7 @@
         <small>SOLDE DE LA PÉRIODE</small>
         <span id="solde-val" style="font-size: 1.4rem; font-weight: 800; display: block;">0 CFA</span>
       </div>
-      <table id="table-to-print">
-        <tbody id="list-body"></tbody>
-      </table>
+      <table id="table-to-print"><tbody id="list-body"></tbody></table>
     </div>
   </div>
 
@@ -105,11 +76,10 @@
       const historySection = document.getElementById('history-section');
 
       document.getElementById('date').value = new Date().toISOString().slice(0, 10);
-
       function load() { return JSON.parse(localStorage.getItem(DB) || '[]'); }
       function save(d) { localStorage.setItem(DB, JSON.stringify(d)); }
 
-      function render() {
+      function render(isForPdf = false) {
         const items = load();
         const start = document.getElementById('filter-start').value;
         const end = document.getElementById('filter-end').value;
@@ -119,21 +89,12 @@
         items.forEach((item, i) => {
           if (start && item.date < start) return;
           if (end && item.date > end) return;
-
           const isPlus = item.type === 'recu';
           total += isPlus ? Number(item.montant) : -Number(item.montant);
-
           const tr = document.createElement('tr');
-          tr.innerHTML = `
-            <td>
-              <strong>${item.categorie === 'Autres' ? item.note : item.categorie}</strong><br>
-              <small style="color:#888">${item.date} ${item.categorie !== 'Autres' && item.note ? '• '+item.note : ''}</small>
-            </td>
-            <td style="color:${isPlus ? 'green':'red'}; font-weight:bold; text-align:right;">
-              ${isPlus ? '+':'-'}${Number(item.montant).toLocaleString()}
-            </td>
-            <td class="no-pdf"><button class="btn-del" onclick="delItem(${i})">✕</button></td>
-          `;
+          tr.innerHTML = `<td><strong>${item.categorie === 'Autres' ? item.note : item.categorie}</strong><br><small style="color:#888">${item.date}</small></td>
+            <td style="color:${isPlus ? 'green':'red'}; font-weight:bold; text-align:right;">${isPlus ? '+':'-'}${Number(item.montant).toLocaleString()}</td>
+            <td class="${isForPdf ? 'no-pdf' : ''}"><button class="btn-del" onclick="delItem(${i})">✕</button></td>`;
           listBody.appendChild(tr);
         });
         soldeVal.textContent = total.toLocaleString() + " CFA";
@@ -143,13 +104,7 @@
       form.onsubmit = (e) => {
         e.preventDefault();
         const d = load();
-        d.unshift({
-          date: document.getElementById('date').value,
-          type: document.getElementById('type').value,
-          categorie: document.getElementById('categorie').value,
-          montant: document.getElementById('montant').value,
-          note: document.getElementById('note').value
-        });
+        d.unshift({ date: document.getElementById('date').value, type: document.getElementById('type').value, categorie: document.getElementById('categorie').value, montant: document.getElementById('montant').value, note: document.getElementById('note').value });
         save(d); form.reset(); render();
         document.getElementById('date').value = new Date().toISOString().slice(0, 10);
       };
@@ -161,22 +116,19 @@
         render();
       };
 
-      // NOUVELLE FONCTION PDF AMÉLIORÉE
       document.getElementById('btn-print-action').onclick = () => {
         historySection.style.display = 'block';
-        render();
-        
-        const element = document.getElementById('app-content');
+        render(true);
+        const dateNom = new Date().toLocaleDateString('fr-FR').replace(/\//g, '-');
         const options = {
           margin: 10,
-          filename: 'Bilan_Chamssou_' + new Date().toLocaleDateString() + '.pdf',
-          image: { type: 'jpeg', quality: 0.98 },
-          html2canvas: { scale: 2, ignoreElements: (el) => el.classList.contains('no-pdf') },
+          filename: 'Bilan-Chamssou-' + dateNom + '.pdf',
+          html2canvas: { scale: 2 },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
         };
-
-        html2pdf().set(options).from(element).save().then(() => {
-          alert("Le PDF a été généré avec succès !");
+        html2pdf().set(options).from(historySection).save().then(() => {
+          render(false);
+          alert("PDF créé ! Regardez vos téléchargements.");
         });
       };
 
